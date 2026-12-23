@@ -8,11 +8,11 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
-from src.analytics import traffic_engine as traffic_engine_module
 
-# Reload source on Streamlit reruns so local engine edits are picked up in VS Code.
+import traffic_engine as traffic_engine_module
+
 traffic_engine_module = importlib.reload(traffic_engine_module)
 SmartTrafficEngine = traffic_engine_module.SmartTrafficEngine
 
@@ -68,14 +68,22 @@ html, body, [class*="css"] { font-family:'DM Sans',sans-serif; color:var(--ink);
 </style>
 """, unsafe_allow_html=True)
 
-@st.cache_resource
-def load_engine(engine_source_version: int):
-    return SmartTrafficEngine()
+engine_path = PROJECT_ROOT / "traffic_engine.py"
+weights_path = PROJECT_ROOT / "best.pt"
+ocr_path = PROJECT_ROOT / "crnn_indian_plate.pth"
 
-engine_path = PROJECT_ROOT / "src" / "analytics" / "traffic_engine.py"
-engine = load_engine(engine_path.stat().st_mtime_ns)
-weights_path = PROJECT_ROOT / "runs" / "detect" / "models" / "yolo" / "traffic_v2_fast" / "weights" / "best.pt"
-ocr_path = PROJECT_ROOT / "models" / "crnn" / "crnn_indian_plate.pth"
+@st.cache_resource
+def load_engine(engine_source_version: int, yolo_path: str, crnn_path: str):
+    return SmartTrafficEngine(
+        yolo_weights=yolo_path,
+        crnn_weights=crnn_path,
+    )
+
+engine = load_engine(
+    engine_path.stat().st_mtime_ns,
+    str(weights_path),
+    str(ocr_path),
+)
 
 with st.sidebar:
     st.markdown("<div style='font:800 11px Manrope;letter-spacing:1.5px;color:#8fa7bc!important'>CONTROL ROOM</div>", unsafe_allow_html=True)
@@ -197,6 +205,7 @@ if result is not None:
         st.success("Scan finished with no potential violations. Compliant bikes are not included in this count.")
 
 st.markdown('<div class="footer">ROADWATCH · Local computer-vision review tool · Verify every result before action</div>', unsafe_allow_html=True)
+
 
 
 
