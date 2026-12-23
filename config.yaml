@@ -1,0 +1,5 @@
+﻿detection_conf: 0.35
+iou_threshold: 0.45
+speed_limit_kmph: 60
+max_riders_allowed: 2
+violation_cooldown_sec: 10

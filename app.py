@@ -130,6 +130,9 @@ if scan_clicked:
             suffix = ".jpg" if mode == "Capture a frame" else Path(media.name).suffix.lower()
             temp_path = upload_dir / f"review_{uuid.uuid4().hex}{suffix}"
             temp_path.write_bytes(upload_bytes)
+            st.session_state.scan_result = None
+            scan_status = st.empty()
+            scan_status.info("Scan in progress. Wait for the frame counter to finish before reading the summary.")
             engine.speed_limit = float(speed_limit)
             progress = st.progress(0.0, text="Preparing scan…")
             try:
@@ -145,8 +148,9 @@ if scan_clicked:
                         write_video=False,
                     )
                 st.session_state.scan_result = {"rows": rows, "filename": media.name if mode == "Upload a traffic video" else "Camera capture", "frame_skip": int(frame_skip)}
+                scan_status.success(f"Scan finished. {len(rows)} potential violation record(s) found.")
             except Exception as exc:
-                st.error(f"Scan could not finish: {exc}")
+                scan_status.error(f"Scan could not finish: {exc}")
             finally:
                 progress.empty()
                 temp_path.unlink(missing_ok=True)
@@ -160,7 +164,8 @@ if result is not None:
     st.markdown('<div class="section-title">Review summary</div>', unsafe_allow_html=True)
     st.caption(f"Source: {result['filename']} · Scan interval: every {result['frame_skip']} frame(s)")
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Potential cases", len(rows))
+    c1.metric("Violation records", len(rows))
+    st.caption("This count includes potential violations only; compliant bikes are not counted here.")
     c2.metric("Helmet review", helmet_count)
     c3.metric("Speed review", speed_count)
     c4.metric("Listed fine total", f"₹ {total_fine:,}")
@@ -184,13 +189,15 @@ if result is not None:
                     with st.container(border=True):
                         evidence = Path(row["evidence_img"])
                         if evidence.exists():
-                            st.image(str(evidence), use_container_width=True)
+                            st.image(str(evidence), use_column_width=True)
                         st.markdown(f'<div class="evidence-head">{row["challan_id"]}</div>', unsafe_allow_html=True)
                         plate_state = "Format check passed" if row.get("rto_verified") else "Plate needs review"
                         st.markdown(f'<div class="evidence-meta">Plate: <b>{row["vehicle_plate"]}</b><br>{plate_state}<br>{row["offence"]}<br>Speed estimate: {row["speed_kmph"]} km/h</div>', unsafe_allow_html=True)
     else:
-        st.success("No potential violations were found in this scan.")
+        st.success("Scan finished with no potential violations. Compliant bikes are not included in this count.")
 
 st.markdown('<div class="footer">ROADWATCH · Local computer-vision review tool · Verify every result before action</div>', unsafe_allow_html=True)
+
+
 
 

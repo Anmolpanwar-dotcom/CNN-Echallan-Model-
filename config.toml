@@ -1,7 +1,8 @@
 [server]
-headless = true
+headless = false
 maxUploadSize = 200
 enableXsrfProtection = true
 
 [browser]
 gatherUsageStats = false
+
