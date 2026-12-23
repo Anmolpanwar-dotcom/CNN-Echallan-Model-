@@ -10,9 +10,11 @@ from difflib import SequenceMatcher
 from ultralytics import YOLO
 import sys
 
-# EasyOCR is intentionally disabled here. The project CRNN handles plate OCR,
-# and EasyOCR would download separate detector/recognizer weights at startup.
-HAS_EASYOCR = False
+try:
+    import easyocr
+    HAS_EASYOCR = True
+except ImportError:
+    HAS_EASYOCR = False
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "ocr"))
 from crnn_model import IndianPlateCRNN, ctc_greedy_decode
@@ -35,7 +37,7 @@ class SmartTrafficEngine:
             self.crnn.load_state_dict(torch.load(crnn_weights, map_location="cpu"))
         self.crnn.eval()
 
-        self.reader = None  # Use the bundled CRNN OCR without EasyOCR downloads.
+        self.reader = None  # EasyOCR is initialized lazily on the first plate read.
 
         src_pts = np.float32([[200, 300], [600, 300], [750, 500], [50, 500]])
         dst_pts = np.float32([[0, 0], [10, 0], [10, 25], [0, 25]])
@@ -153,6 +155,12 @@ class SmartTrafficEngine:
             enlarged = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
             gray = cv2.cvtColor(enlarged, cv2.COLOR_BGR2GRAY)
             enhanced = self.clahe.apply(gray)
+            if self.reader is None and HAS_EASYOCR:
+                try:
+                    # Defer EasyOCR model downloads until a scan actually needs OCR.
+                    self.reader = easyocr.Reader(["en"], gpu=False, verbose=False)
+                except Exception:
+                    self.reader = None
             if self.reader is not None:
                 try:
                     result = self.reader.readtext(
@@ -425,6 +433,7 @@ class SmartTrafficEngine:
                 w_csv.writerows(violations_data)
 
         return out_video, violations_data
+
 
 
 
